@@ -19,7 +19,7 @@ AC=AC1 CHECK=pdf_text_excludes::沈知衡 EXPECTED=False ACTUAL=False 结果=PAS
 AC=AC1 CHECK=pdf_text_excludes::嘉宾二从供应链角度补充了会员空间的服务边界。 EXPECTED=False ACTUAL=False 结果=PASS
 AC=AC1 CHECK=pdf_text_excludes::供应链服务商看会员空间，先看它有没有稳定的月度订单池。 EXPECTED=False ACTUAL=False 结果=PASS
 AC=AC1 CHECK=pdf_text_excludes::第三方平台合作方 周岑 EXPECTED=False ACTUAL=False 结果=PASS
-AC=AC1 CHECK=same_input_same_sha256 EXPECTED=95ea7156ad76231c75bb0c50e0cee7c7067ca6c3cac1c647a1897d8906910a9f ACTUAL=95ea7156ad76231c75bb0c50e0cee7c7067ca6c3cac1c647a1897d8906910a9f 结果=PASS
+AC=AC1 CHECK=same_input_same_sha256 EXPECTED=323c02e2df2017f7ac53b9bb5bac7b25dc3ea401ce3e7f2d3917ce3e80bd1a59 ACTUAL=323c02e2df2017f7ac53b9bb5bac7b25dc3ea401ce3e7f2d3917ce3e80bd1a59 结果=PASS
 AC=AC1 CHECK=same_input_same_bytes EXPECTED=True ACTUAL=True 结果=PASS
 AC=AC2 CHECK=confirmation_endpoint_http_status EXPECTED=201 ACTUAL=201 结果=PASS
 AC=AC2 CHECK=reverted_output_ids EXPECTED=['546dc204-2790-5341-82ab-a90dcdf776a3'] ACTUAL=['546dc204-2790-5341-82ab-a90dcdf776a3'] 结果=PASS
