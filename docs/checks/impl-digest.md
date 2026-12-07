@@ -67,15 +67,14 @@ def select_guest_outputs(db: Session, org_id: uuid.UUID, project_id: uuid.UUID, 
 # …（见 scripts/audit_outbound.py:57-58）
 ```
 
-## 5. pdf_builder.py（59、60、73 行）
+## 5. pdf_builder.py · 页眉与确定性（59、60、67、73 行）
 
 ```python
         self.creation_date = datetime.fromtimestamp(int(SOURCE_DATE_EPOCH), tz=timezone.utc)
         self.file_id = lambda: f"<{PDF_FILE_ID}><{PDF_FILE_ID}>"
+        self.cell(width * 0.62, 6, f"{pack_mark()} {g.label('separator')} {self.project_title}")
         self.cell(width, 6, f"{g.label('guest')}{g.label('colon')} {self.guest_name}")
-# …（见 app/services/pdf_builder.py:62-76）
 ```
-
 ## 6. run_code_acceptance.py · AC1 与 AC3 断言（91–93、152–157 行）
 
 ```python
