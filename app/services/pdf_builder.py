@@ -96,13 +96,15 @@ def build_pack_pdf(
     os.environ["SOURCE_DATE_EPOCH"] = SOURCE_DATE_EPOCH
     try:
         pdf = _Pack(project_title, guest_name, generated_at)
+        # second gate in the renderer itself: a row that is not approved never reaches the page
+        blocks = [b for b in doc_model.blocks if b.status == "approved"]
         pdf.add_page()
         width = pdf.w - 2 * PAGE_MARGIN_MM
         pdf.set_font("BaseSans", "B", 15)
         pdf.set_text_color(18, 57, 92)
         pdf.multi_cell(width, 9, f"{g.label('pack_title')} {g.label('separator')} {guest_name}")
         pdf.ln(3)
-        for block in doc_model.blocks:
+        for block in blocks:
             if block.kind == "heading":
                 pdf.ln(2.5)
                 pdf.set_font("BaseSans", "B", 11.5)

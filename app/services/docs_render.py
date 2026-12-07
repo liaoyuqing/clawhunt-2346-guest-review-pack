@@ -15,6 +15,7 @@ from app.services import pdf_glyphs as g
 class Block:
     kind: str  # heading | paragraph
     text: str
+    status: str = "approved"  # carried through so the renderer can gate on it a second time
 
 
 @dataclass
@@ -22,10 +23,10 @@ class RenderedDoc:
     blocks: list[Block] = field(default_factory=list)
     output_ids: list[str] = field(default_factory=list)
 
-    def add(self, kind: str, text: str) -> None:
+    def add(self, kind: str, text: str, status: str = "approved") -> None:
         cleaned = " ".join(str(text).split())
         if cleaned:
-            self.blocks.append(Block(kind=kind, text=cleaned))
+            self.blocks.append(Block(kind=kind, text=cleaned, status=status))
 
 
 def section_title(key: str, title: str | None = None) -> str:
@@ -92,6 +93,8 @@ def render_outputs(outputs: list[IpOutput]) -> RenderedDoc:
     order = {kind: i for i, kind in enumerate(RENDERERS)}
     doc = RenderedDoc()
     for out in sorted(outputs, key=lambda o: (order.get(o.kind, 99), o.title)):
+        if out.review_status != "approved":  # defence in depth: the caller already filtered
+            continue
         RENDERERS[out.kind](doc, out)
         doc.output_ids.append(str(out.id))
     return doc

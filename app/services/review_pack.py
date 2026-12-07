@@ -98,6 +98,22 @@ def guest_outputs(
     )
 
 
+def select_guest_outputs(db: Session, org_id: uuid.UUID, project_id: uuid.UUID, guest_code: str):
+    """The ONLY rows a pack may render: this guest's rows AND review_status == "approved"."""
+    stmt = (
+        select(IpOutput)
+        .where(
+            IpOutput.org_id == org_id,
+            IpOutput.project_id == project_id,
+            IpOutput.guest_code == guest_code,
+            IpOutput.review_status == "approved",
+            IpOutput.deleted_at.is_(None),
+        )
+        .order_by(IpOutput.kind, IpOutput.title)
+    )
+    return list(db.scalars(stmt))
+
+
 def canonical_sha256(pdf_bytes: bytes) -> str:
     """Digest of the stored bytes; with a pinned SOURCE_DATE_EPOCH equal runs give equal bytes."""
     return hashlib.sha256(pdf_bytes).hexdigest()
@@ -125,11 +141,7 @@ def generate_pack(
     project = load_project(db, org_id, project_id)
     guest = load_guest(db, org_id, project_id, guest_id)
 
-    outputs = [
-        out
-        for out in guest_outputs(db, org_id, project_id, guest.guest_code)
-        if out.review_status == "approved"
-    ]
+    outputs = select_guest_outputs(db, org_id, project_id, guest.guest_code)
     if not outputs:
         raise Conflict(
             "no approved outputs for this guest; a pack is built only from approved outputs"
@@ -228,7 +240,7 @@ def latest_results(
     return latest
 
 
-def register_confirmation(
+def register_result(
     db: Session,
     *,
     org_id: uuid.UUID,
@@ -290,13 +302,24 @@ def register_confirmation(
             out.guest_confirmed = False
             reverted.append(str(out.id))
     db.flush()
-    db.expire_all()
+    flags = recompute_guest_confirmed(db, org_id=org_id, project_id=project_id)
 
+    return {
+        "confirmation_id": str(record.id),
+        "guest_id": str(guest_id),
+        "result": result,
+        "reverted_output_ids": reverted,
+        **flags,
+    }
+
+
+def recompute_guest_confirmed(db: Session, *, org_id: uuid.UUID, project_id: uuid.UUID) -> dict:
+    """Same transaction as the recorded result: the project-wide gate is recomputed from scratch."""
+    db.expire_all()
     guests = active_guests(db, org_id, project_id)
     latest = latest_results(db, org_id, project_id, [g.id for g in guests])
-    all_confirmed = bool(guests) and all(latest.get(g.id) == "confirmed" for g in guests)
-    confirmed_total = sum(1 for g in guests if latest.get(g.id) == "confirmed")
-    # the gate is project wide: a single not-confirmed guest keeps every flag false
+    confirmed_count = sum(1 for g in guests if latest.get(g.id) == "confirmed")
+    all_confirmed = bool(guests) and confirmed_count == len(guests)
     confirmed_ids: list[str] = []
     rows = db.scalars(
         select(IpOutput).where(
@@ -306,19 +329,15 @@ def register_confirmation(
         )
     ).all()
     for out in rows:
-        want = bool(all_confirmed and out.review_status == "approved")
-        out.guest_confirmed = want
-        if want:
+        # every row is rewritten on every call, so a later change_request clears old flags too
+        keep = bool(all_confirmed and out.review_status == "approved")
+        out.guest_confirmed = keep
+        if keep:
             confirmed_ids.append(str(out.id))
     db.flush()
-
     return {
-        "confirmation_id": str(record.id),
-        "guest_id": str(guest_id),
-        "result": result,
-        "reverted_output_ids": reverted,
         "project_guests": len(guests),
-        "confirmed_guests": confirmed_total,
+        "confirmed_guests": confirmed_count,
         "all_guests_confirmed": all_confirmed,
         "guest_confirmed_output_ids": confirmed_ids,
     }

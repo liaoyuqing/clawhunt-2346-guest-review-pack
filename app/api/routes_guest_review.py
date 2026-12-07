@@ -92,7 +92,7 @@ def create_guest_confirmation(
     identity: Identity = Depends(get_identity),
 ) -> ConfirmationResponse:
     try:
-        outcome = review_pack.register_confirmation(
+        outcome = review_pack.register_result(
             db,
             org_id=identity.org_id,
             site_id=identity.site_id,
