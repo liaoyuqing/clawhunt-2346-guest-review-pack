@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ip_guest_review"
+version = "1.0.0"
+description = "Personal IP content assistant: guest review pack PDF generation and guest confirmation registration"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi==0.115.6",
+  "starlette==0.41.3",
+  "uvicorn==0.32.1",
+  "SQLAlchemy==2.0.36",
+  "alembic==1.14.0",
+  "psycopg[binary]==3.2.3",
+  "pydantic==2.10.3",
+  "pydantic-settings==2.6.1",
+  "fpdf2==2.8.2",
+]
+
+[project.optional-dependencies]
+test = ["pytest==8.4.2", "httpx==0.28.1", "pypdf==6.1.1"]
+font = ["fonttools==4.55.0"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["error::DeprecationWarning:app.*"]

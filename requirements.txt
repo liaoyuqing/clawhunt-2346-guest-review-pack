@@ -1,0 +1,17 @@
+# Runtime pins (tested combination)
+fastapi==0.115.6
+starlette==0.41.3
+uvicorn==0.32.1
+SQLAlchemy==2.0.36
+alembic==1.14.0
+psycopg[binary]==3.2.3
+pydantic==2.10.3
+pydantic-settings==2.6.1
+# PDF is generated fully offline with the bundled TrueType font; no font download at build time
+fpdf2==2.8.2
+# font subsetting used once by tools/build_pdf_font.py (not needed to run the service)
+fonttools==4.55.0
+# test-only
+pytest==8.4.2
+httpx==0.28.1
+pypdf==6.1.1
