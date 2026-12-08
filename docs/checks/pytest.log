@@ -2,4 +2,4 @@ pytest exit_code=0
 {"collected": 39, "exit_code": 0, "failed": 0, "passed": 39, "per_file": {"tests.test_confirmation_state": 16, "tests.test_guest_review_pack": 7, "tests.test_no_outbound_channel": 8, "tests.test_storage_signed_link": 8}, "skipped": 0}
 
 .......................................                                  [100%]
-- generated xml file: E:\AI接单\Clawhunt\delivery\work\2346\src\docs\checks\pytest-junit.xml -
+- generated xml file: docs\checks\pytest-junit.xml -

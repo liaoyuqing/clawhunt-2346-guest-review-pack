@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
 XML = HERE / "pytest-junit.xml"
 LOG = HERE / "pytest.log"
 
@@ -21,12 +22,13 @@ def main() -> int:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junit-xml={XML}"],
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junit-xml=docs/checks/pytest-junit.xml"],
         capture_output=True,
         text=True,
         encoding="utf-8",
         env=env,
         timeout=600,
+        cwd=ROOT,
     )
     root = ET.parse(XML).getroot()
     suites = [root] if root.tag == "testsuite" else list(root)
@@ -45,8 +47,11 @@ def main() -> int:
         "skipped": len(skipped),
         "per_file": per_file,
     }
+    # pytest prints the junit path as an absolute path; strip this machine's checkout root so
+    # the committed evidence never carries a local directory layout.
+    stdout = proc.stdout.replace(str(ROOT) + os.sep, "").replace(str(ROOT), ".")
     LOG.write_text(
-        "\n".join([f"pytest exit_code={proc.returncode}", json.dumps(summary, ensure_ascii=False, sort_keys=True), "", proc.stdout.strip(), ""]) ,
+        "\n".join([f"pytest exit_code={proc.returncode}", json.dumps(summary, ensure_ascii=False, sort_keys=True), "", stdout.strip(), ""]),
         encoding="utf-8",
     )
     print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
