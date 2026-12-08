@@ -1,6 +1,6 @@
 # 关键实现摘录（impl-digest）
 
-本文件是交付正文「关键实现摘录」一节的仓库副本：正文为避开平台对双引号的 HTML 转义，把字符串引号写作单引号；把单引号换回双引号即与本文件逐字相同。行号以仓库 `main` 为准（第 2 轮，2026-12-08）。
+本文件是交付正文「关键实现摘录」一节的仓库副本：正文为避开平台对双引号的 HTML 转义，把字符串引号写作单引号；把单引号换回双引号即与本文件逐字相同。行号以仓库 `main` 为准（第 3 轮，2026-12-08）。
 
 ## 1. review_pack.py select_guest_outputs()（103–116 行）
 
@@ -144,13 +144,19 @@ def utcnow() -> datetime:
     return _as_utc(raw) if raw else datetime.now(timezone.utc)
 ```
 
-## 9. run_pdf_digest.py · 一键核对已提交 PDF（31–36 行）
+## 9. run_pdf_digest.py · 一键核对两份 PDF（42–57 行）
 
 ```python
-    ok_bytes = len(data) == EXPECTED_BYTES and digest == EXPECTED_SHA256
-    ok_stamp = EXPECTED_STAMP in text
-    print(f"expected_size_bytes={EXPECTED_BYTES} expected_sha256={EXPECTED_SHA256}")
-    print(f"generated_at_stamp={EXPECTED_STAMP} present={ok_stamp}")
+    sample = "--sample" in sys.argv[1:]
+    pdf = SAMPLE if sample else PDF
+    size = SAMPLE_BYTES if sample else EXPECTED_BYTES
+    expected = SAMPLE_SHA256 if sample else EXPECTED_SHA256
+    stamp = SAMPLE_STAMP if sample else EXPECTED_STAMP
+# …（见 docs/checks/run_pdf_digest.py:47-51）
+    ok_bytes = len(data) == size and digest == expected
+    ok_stamp = stamp in text
+    print(f"expected_size_bytes={size} expected_sha256={expected}")
+    print(f"generated_at_stamp={stamp} present={ok_stamp}")
     print("RESULT=" + ("PASS" if ok_bytes and ok_stamp else "FAIL"))
     return 0 if ok_bytes and ok_stamp else 1
 ```

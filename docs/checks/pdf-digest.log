@@ -1,5 +1,13 @@
+# acceptance fixture: rendered with PACK_FIXED_NOW=2026-12-07T17:08:00+00:00
 file=docs/checks/guest-a-pack.pdf size_bytes=40972
 sha256=323c02e2df2017f7ac53b9bb5bac7b25dc3ea401ce3e7f2d3917ce3e80bd1a59
 expected_size_bytes=40972 expected_sha256=323c02e2df2017f7ac53b9bb5bac7b25dc3ea401ce3e7f2d3917ce3e80bd1a59
 generated_at_stamp=2026-12-07 17:08 UTC present=True
+RESULT=PASS
+
+# delivered sample: rendered at app/demo_data.py SAMPLE_GENERATED_AT = 2026-12-08 02:30 UTC
+file=samples/guest-review-pack-sample.pdf size_bytes=40974
+sha256=9b61f95596631503676bcdd3f5025f2951ae6d016523e2906a822c2ff2a02d38
+expected_size_bytes=40974 expected_sha256=9b61f95596631503676bcdd3f5025f2951ae6d016523e2906a822c2ff2a02d38
+generated_at_stamp=2026-12-08 02:30 UTC present=True
 RESULT=PASS
