@@ -1,6 +1,7 @@
 """AC2 + AC3: result registration and the guest_confirmed gate.
 
 * changes_requested  -> each named output goes back to draft, version + 1, rework note attached;
+* rejected           -> recorded only; the ticket asks no status/version change for it;
 * guest_confirmed    -> true only when EVERY active guest of the project is confirmed; with two
                         guests, one confirmation keeps it false (dedicated test below).
 """
@@ -8,10 +9,11 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
 from sqlalchemy import select
 
 from app.demo_data import GUEST_A, GUEST_B, PROJECT_ID
-from app.models.ip import IpOutput
+from app.models.ip import GuestConfirmation, IpOutput
 
 
 def _params(body: dict) -> dict:
@@ -28,16 +30,19 @@ def _pdf_text(data: bytes) -> str:
     return "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages)
 
 
-def _confirm(client, guest, result, items, note=""):
+def _confirm(client, guest, result, items, note="", evidence_key=None):
+    payload = {
+        "guest_id": str(guest["id"]),
+        "guest_display_name": guest["display_name"],
+        "result": result,
+        "confirmed_items": items,
+        "note": note,
+    }
+    if evidence_key is not None:
+        payload["evidence_key"] = evidence_key
     response = client.post(
         f"/api/ip/projects/{PROJECT_ID}/guest-confirmations",
-        json={
-            "guest_id": str(guest["id"]),
-            "guest_display_name": guest["display_name"],
-            "result": result,
-            "confirmed_items": items,
-            "note": note,
-        },
+        json=payload,
     )
     assert response.status_code == 201, response.text
     return response.json()
@@ -135,13 +140,17 @@ def test_changes_requested_moves_named_outputs_back_to_draft(client, demo):
         assert kept in text, kept
 
 
-def test_rejected_without_items_reverts_the_whole_pack(client, demo):
-    """A rejection names no item, so every output of that guest goes back to draft."""
+def test_rejected_is_recorded_without_touching_outputs(client, demo):
+    """The ticket asks no rework for rejected: record it, leave review_status/version alone."""
+    before = _rows(client, "G1")
     body = _confirm(client, GUEST_A, "rejected", [], note="整份素材需要重新审")
-    assert sorted(body["reverted_output_ids"]) == sorted(
-        row["output_id"] for row in _rows(client, "G1").values()
-    )
-    assert all(row["review_status"] == "draft" for row in _rows(client, "G1").values())
+    assert body["reverted_output_ids"] == []
+    after = _rows(client, "G1")
+    assert {t: (r["review_status"], r["version"]) for t, r in after.items()} == {
+        t: (r["review_status"], r["version"]) for t, r in before.items()
+    }
+    assert all(row["review_status"] == "approved" for row in after.values())
+    assert [g["latest_result"] for g in _state(client)["guests"]] == ["rejected", None]
     assert _rows(client, "G2")["节目介绍"]["review_status"] == "approved"  # other guest untouched
 
 
@@ -205,3 +214,43 @@ def test_confirmation_without_items_is_rejected(client, demo):
         },
     )
     assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize(
+    "bad_key",
+    [
+        "/etc/passwd",
+        "../secret.pdf",
+        "evidence/../../secret.pdf",
+        "C:/Windows/win.ini",
+        " evidence.png",
+        "evidence.png ",
+    ],
+)
+def test_confirmation_rejects_unsafe_evidence_key(client, demo, bad_key):
+    """evidence_key is a stored reference, never a path: absolute and traversal keys are 422."""
+    response = client.post(
+        f"/api/ip/projects/{PROJECT_ID}/guest-confirmations",
+        json={
+            "guest_id": str(GUEST_A["id"]),
+            "guest_display_name": GUEST_A["display_name"],
+            "result": "confirmed",
+            "confirmed_items": ["program_intro"],
+            "evidence_key": bad_key,
+        },
+    )
+    assert response.status_code == 422, response.text
+
+
+def test_confirmation_accepts_relative_evidence_key(client, demo):
+    key = "evidence/2026-12-07/guest-a.png"
+    body = _confirm(
+        client, GUEST_A, "confirmed", ["program_intro"], evidence_key=key
+    )
+    assert body["confirmed_guests"] == 1
+    session = client.app_state.session_factory()
+    try:
+        stored = session.scalars(select(GuestConfirmation.evidence_key)).all()
+    finally:
+        session.close()
+    assert key in stored

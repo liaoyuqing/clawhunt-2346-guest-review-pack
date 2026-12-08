@@ -12,6 +12,7 @@ TARGETS = {
     "4.": "scripts/audit_outbound.py",
     "5.": "app/services/pdf_builder.py",
     "6.": "scripts/run_code_acceptance.py",
+    "7.": "app/schemas/guest.py",
 }
 
 

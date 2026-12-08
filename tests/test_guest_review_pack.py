@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 
@@ -37,6 +38,16 @@ NOT_IN_GUEST_A_PACK = (
     "私下转述的第三方评价",
     "某位不愿具名的会员老板",
 )
+
+
+class _FixedClock(datetime):
+    """Pin the generated-at minute: the PDF prints it, so two API builds are byte-identical
+    only when both see the same minute."""
+
+    @classmethod
+    def now(cls, tz=None):
+        pinned = datetime(2026, 12, 7, 17, 8, tzinfo=timezone.utc)
+        return pinned.astimezone(tz) if tz is not None else pinned
 
 
 def _pack(client, guest_id=GUEST_A["id"], project_id=PROJECT_ID):
@@ -163,8 +174,9 @@ def test_pack_unknown_guest_is_404(client, demo):
 
 
 @pytest.mark.parametrize("round_no", [1, 2])
-def test_pack_layout_is_stable_for_same_input(client, demo, round_no):
+def test_pack_layout_is_stable_for_same_input(client, demo, monkeypatch, round_no):
     """Two independent pack builds from the same approved rows give the same bytes and digest."""
+    monkeypatch.setattr("app.services.review_pack.datetime", _FixedClock)
     first = _pack(client)
     second = _pack(client)
     assert second["sha256"] == first["sha256"], (first["sha256"], second["sha256"])

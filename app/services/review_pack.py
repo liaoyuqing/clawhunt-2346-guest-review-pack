@@ -5,7 +5,8 @@ Hard rules enforced here (not only by convention) - each one has a dedicated tes
   2. only rows whose guest_code is the pack guest are rendered - another guest's or a third
      party's text can never enter the document;
   3. a changes_requested result moves each named output back to draft, bumps its version and
-     stores the note as rework_note; an empty item list means the guest's whole pack;
+     stores the note as rework_note; rejected is only recorded - the ticket asks no status
+     change for it, so its outputs keep review_status and version;
   4. ip_outputs.guest_confirmed (of every guest in the project) flips to true only when EVERY
      active guest of the project has a latest result of "confirmed";
   5. the generated object is stored and only a signed link is returned - nothing is sent
@@ -293,8 +294,8 @@ def register_result(
     db.add(record)
 
     reverted: list[str] = []
-    if result in ("changes_requested", "rejected"):
-        # changes_requested names the rows to rework; rejected covers the guest's whole pack
+    if result == "changes_requested":
+        # only changes_requested sends rows back for rework; rejected is recorded as-is
         for out in items or guest_outputs(db, org_id, project_id, guest.guest_code):
             out.review_status = "draft"
             out.body = {**out.body, "rework_note": note}

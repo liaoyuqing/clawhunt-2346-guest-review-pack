@@ -14,6 +14,7 @@ import hashlib
 import io
 import sys
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,9 +32,24 @@ from app.demo_data import (  # noqa: E402
     UNAPPROVED,
 )
 from app.models.ip import IpOutput  # noqa: E402
+from app.services import review_pack  # noqa: E402
 
 LINES: list[str] = []
 FAILED = 0
+
+
+class _FixedClock(datetime):
+    """Pin the wall clock that is printed as the generated-at stamp.
+
+    The stamp is the only wall-clock input of a pack, so two builds are byte-identical only
+    when they see the same minute. The pinned instant is the one of the committed evidence,
+    which makes every rerun reproduce the same bytes and sha256.
+    """
+
+    @classmethod
+    def now(cls, tz=None):
+        pinned = datetime(2026, 12, 7, 17, 8, tzinfo=timezone.utc)
+        return pinned.astimezone(tz) if tz is not None else pinned
 
 
 def check(ac: str, name: str, expected, actual) -> None:
@@ -55,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+
+    review_pack.datetime = _FixedClock  # deterministic generated-at stamp (see _FixedClock)
 
     with build_application() as api:
         c = api.client

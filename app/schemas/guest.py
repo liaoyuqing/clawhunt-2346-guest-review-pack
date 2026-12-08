@@ -1,6 +1,7 @@
 """Request/response models for the two guest-confirmation endpoints."""
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime
 from typing import Literal
@@ -8,6 +9,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 GuestResult = Literal["confirmed", "changes_requested", "rejected"]
+
+# evidence_key is stored as an opaque reference only, but a relative object-key shape keeps a
+# client from parking an absolute path or a traversal string in the table for a later reader.
+_OBJECT_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
 
 
 class PackRequest(BaseModel):
@@ -45,6 +50,28 @@ class ConfirmationRequest(BaseModel):
         cleaned = [v.strip() for v in value if v and v.strip()]
         return cleaned
 
+    @field_validator("evidence_key")
+    @classmethod
+    def _evidence_key(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if value != value.strip():
+            raise ValueError("evidence_key must not start or end with whitespace")
+        if value.startswith("/"):
+            raise ValueError("evidence_key must be a relative object key, not an absolute path")
+        if len(value) > 1 and value[1] == ":":
+            raise ValueError("evidence_key must not look like a Windows drive path")
+        if "\\" in value:
+            raise ValueError("evidence_key must use / as the only separator")
+        if any(part in ("", ".", "..") for part in value.split("/")):
+            raise ValueError("evidence_key must not contain empty, . or .. path segments")
+        if _OBJECT_KEY.match(value) is None:
+            raise ValueError(
+                "evidence_key may contain only letters, digits and . _ - : /, and must start "
+                "with a letter or digit"
+            )
+        return value
+
 
 class ConfirmationResponse(BaseModel):
     confirmation_id: uuid.UUID
@@ -74,4 +101,3 @@ class ProjectStateResponse(BaseModel):
     guests: list[dict]
     outputs: list[ProjectStateOutput]
     all_guests_confirmed: bool
-

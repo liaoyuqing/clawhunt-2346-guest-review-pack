@@ -16,7 +16,8 @@
    才把本项目 `review_status=approved` 的 `ip_outputs.guest_confirmed` 置 `true`；只确认了一位时全部仍为 `false`。
 2. `changes_requested`：把**被点名**的产出 `review_status` 回到 `draft`、`version + 1`、
    修改意见写进 `body.rework_note`、`guest_confirmed=false`；未点名的产出不动。
-   `confirmed_items` 为空时按「整包打回」处理；`rejected` 一律整包打回。
+   `changes_requested` 必须至少点名一条；`rejected` 只登记结果，不改任何产出的
+   `review_status` 与 `version`（工单没要求，按字面口径实现）。
 3. 打回后再次生成确认包，被退回的产出不会再出现（因为已不是 `approved`）。
 
 ## 安装与运行
