@@ -1,0 +1,5 @@
+file=docs/checks/guest-a-pack.pdf size_bytes=40972
+sha256=323c02e2df2017f7ac53b9bb5bac7b25dc3ea401ce3e7f2d3917ce3e80bd1a59
+expected_size_bytes=40972 expected_sha256=323c02e2df2017f7ac53b9bb5bac7b25dc3ea401ce3e7f2d3917ce3e80bd1a59
+generated_at_stamp=2026-12-07 17:08 UTC present=True
+RESULT=PASS

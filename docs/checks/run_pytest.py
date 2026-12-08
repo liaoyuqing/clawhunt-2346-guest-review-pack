@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -30,6 +31,9 @@ def main() -> int:
         timeout=600,
         cwd=ROOT,
     )
+    # pytest writes the build host's name into the report; the committed evidence carries no
+    # machine identity, so the attribute is removed before the XML is committed.
+    XML.write_text(re.sub(r' hostname="[^"]*"', "", XML.read_text(encoding="utf-8")), encoding="utf-8")
     root = ET.parse(XML).getroot()
     suites = [root] if root.tag == "testsuite" else list(root)
     cases = [c for s in suites for c in s.iter("testcase")]

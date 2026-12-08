@@ -12,9 +12,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import os
 import sys
 import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,24 +32,13 @@ from app.demo_data import (  # noqa: E402
     UNAPPROVED,
 )
 from app.models.ip import IpOutput  # noqa: E402
-from app.services import review_pack  # noqa: E402
+from app.services import clock  # noqa: E402
 
 LINES: list[str] = []
 FAILED = 0
 
 
-class _FixedClock(datetime):
-    """Pin the wall clock that is printed as the generated-at stamp.
-
-    The stamp is the only wall-clock input of a pack, so two builds are byte-identical only
-    when they see the same minute. The pinned instant is the one of the committed evidence,
-    which makes every rerun reproduce the same bytes and sha256.
-    """
-
-    @classmethod
-    def now(cls, tz=None):
-        pinned = datetime(2026, 12, 7, 17, 8, tzinfo=timezone.utc)
-        return pinned.astimezone(tz) if tz is not None else pinned
+PINNED_NOW = "2026-12-07T17:08:00+00:00"  # the instant of the committed evidence
 
 
 def check(ac: str, name: str, expected, actual) -> None:
@@ -68,11 +57,12 @@ def text_of(data: bytes) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="docs/checks")
+    ap.add_argument("--log", default="", help="also write the PASS/FAIL lines here as UTF-8")
     args = ap.parse_args(argv)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    review_pack.datetime = _FixedClock  # deterministic generated-at stamp (see _FixedClock)
+    os.environ[clock.FIXED_NOW_ENV] = PINNED_NOW  # deterministic generated-at (see app/services/clock.py)
 
     with build_application() as api:
         c = api.client
@@ -176,9 +166,15 @@ def main(argv: list[str] | None = None) -> int:
         # ---------- AC4: no outbound channel anywhere in app/
         found = api.grep_audit()
         check("AC4", "mail_sms_http_import_findings", 0, found["imports"])
+        check("AC4", "dynamic_import_findings", 0, found["dynamic"])
+        check("AC4", "scanner_import_forms", 4,
+              found["coverage"]["static_import_forms"] + found["coverage"]["dynamic_import_forms"])
         check("AC4", "sender_call_site_findings", 0, found["calls"])
 
-    (out / "ac-states.log").write_text("\n".join(LINES) + "\n", encoding="utf-8")
+    log_text = "\n".join(LINES) + "\n"
+    (out / "ac-states.log").write_text(log_text, encoding="utf-8")
+    if args.log:
+        Path(args.log).write_text(log_text + f"TOTAL={len(LINES)} FAILED={FAILED}\n", encoding="utf-8")
     print("\n".join(LINES))
     print(f"TOTAL={len(LINES)} FAILED={FAILED}")
     return 0 if FAILED == 0 else 1

@@ -1,11 +1,12 @@
 # 关键实现摘录（impl-digest）
 
-本文件是交付正文「关键实现摘录」一节的仓库副本：正文为避开平台对双引号的 HTML 转义，把字符串引号写作单引号；把单引号换回双引号即与本文件逐字相同。行号以仓库 `main` 为准。
+本文件是交付正文「关键实现摘录」一节的仓库副本：正文为避开平台对双引号的 HTML 转义，把字符串引号写作单引号；把单引号换回双引号即与本文件逐字相同。行号以仓库 `main` 为准（第 2 轮，2026-12-08）。
 
-## 1. review_pack.py select_guest_outputs()（102–115 行）
+## 1. review_pack.py select_guest_outputs()（103–116 行）
 
 ```python
 def select_guest_outputs(db: Session, org_id: uuid.UUID, project_id: uuid.UUID, guest_code: str):
+    """The ONLY rows a pack may render: this guest's rows AND review_status == "approved"."""
     stmt = (
         select(IpOutput)
         .where(
@@ -20,7 +21,7 @@ def select_guest_outputs(db: Session, org_id: uuid.UUID, project_id: uuid.UUID, 
     return list(db.scalars(stmt))
 ```
 
-## 2. review_pack.py changes_requested 分支（296–306 行）
+## 2. review_pack.py changes_requested 分支（297–307 行）
 
 ```python
     reverted: list[str] = []
@@ -36,28 +37,39 @@ def select_guest_outputs(db: Session, org_id: uuid.UUID, project_id: uuid.UUID, 
     flags = recompute_guest_confirmed(db, org_id=org_id, project_id=project_id)
 ```
 
-## 3. review_pack.py recompute_guest_confirmed()（317–337 行）
+## 3. review_pack.py recompute_guest_confirmed()（318–338 行）
 
 ```python
     confirmed_count = sum(1 for g in guests if latest.get(g.id) == "confirmed")
     all_confirmed = bool(guests) and confirmed_count == len(guests)
-# …（见 app/services/review_pack.py:324-331）
+# …（见 app/services/review_pack.py:325-332）
     for out in rows:
         keep = bool(all_confirmed and out.review_status == "approved")
         out.guest_confirmed = keep
-# …（见 app/services/review_pack.py:336-337）
+# …（见 app/services/review_pack.py:337-338）
 ```
 
-## 4. audit_outbound.py · 导入与调用扫描（41–45、53–56 行）
+## 4. audit_outbound.py · 静态导入、动态导入与调用点（47–72、78–82 行）
 
 ```python
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names = [node.module]
         for name in names:
             if name in ALLOWED:  # urllib.parse only quotes strings, it cannot open anything
                 continue
             if name.split(".")[0] in FORBIDDEN_IMPORTS or name in FORBIDDEN_IMPORTS:
                 hits.append(f"{rel}: import {name} (line {node.lineno})")
-# …（见 scripts/audit_outbound.py:46-52）
-    for node in ast.walk(tree):
+# …（见 scripts/audit_outbound.py:57-72）
+        if getattr(node.func, "id", None) == DYNAMIC_NAME:
+            hits.append(f"{rel}: dynamic __import__() (line {node.lineno})")
+            continue
+        owner = getattr(getattr(node.func, "value", None), "id", None)
+        attr = getattr(node.func, "attr", None)
+        if owner == "importlib" and attr in DYNAMIC_ATTRS:
+            hits.append(f"{rel}: dynamic importlib.{attr}() (line {node.lineno})")
+# …（见 scripts/audit_outbound.py:78-82）
         if isinstance(node, ast.Call):
             label = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
             if label in SENDER_CALLS:
@@ -71,7 +83,7 @@ def select_guest_outputs(db: Session, org_id: uuid.UUID, project_id: uuid.UUID, 
         self.file_id = lambda: f"<{PDF_FILE_ID}><{PDF_FILE_ID}>"
 ```
 
-## 6. run_code_acceptance.py · PDF 文本层与 AC1 排除断言（64–65、110–111 行）
+## 6. run_code_acceptance.py · PDF 文本层与 AC1 排除断言（53–54、99–100 行）
 
 ```python
 def text_of(data: bytes) -> str:
@@ -83,7 +95,7 @@ def text_of(data: bytes) -> str:
             check("AC1", f"pdf_text_excludes::{needle}", False, needle in text)
 ```
 
-## 7. schemas/guest.py · evidence_key 校验（53–68 行）
+## 7. schemas/guest.py · evidence_key 校验（53–79 行）
 
 ```python
     @field_validator("evidence_key")
@@ -93,10 +105,52 @@ def text_of(data: bytes) -> str:
             return None
         if value != value.strip():
             raise ValueError("evidence_key must not start or end with whitespace")
+        if "\\" in value:
+            raise ValueError("evidence_key must use / as the only separator")
+        if "://" in value:
+            raise ValueError("evidence_key must be an object key, not a URL")
+        if any(ch in value for ch in "?#%"):
+            raise ValueError("evidence_key must not contain ? # or %")
         if value.startswith("/"):
             raise ValueError("evidence_key must be a relative object key, not an absolute path")
-# …（见 app/schemas/guest.py:62-65）
+        if len(value) > 1 and value[1] == ":":
+            raise ValueError("evidence_key must not look like a Windows drive path")
         if any(part in ("", ".", "..") for part in value.split("/")):
-            raise ValueError("evidence_key must not contain empty, . or .. path segments")
-        if _OBJECT_KEY.match(value) is None:
+            raise ValueError(
+                "evidence_key must not contain empty, . or .. segments after normalization"
+            )
+```
+
+## 8. clock.py · 可固定的时钟（32–49 行）
+
+```python
+@contextmanager
+def fixed_clock(value: datetime | str) -> Iterator[datetime]:
+    """Freeze utcnow() inside the block; nested blocks restore the previous override."""
+    global _override
+    previous = _override
+    _override = _as_utc(value)
+    try:
+        yield _override
+    finally:
+        _override = previous
+
+
+def utcnow() -> datetime:
+    """Pinned instant from fixed_clock() / PACK_FIXED_NOW, else the real UTC clock."""
+    if _override is not None:
+        return _override
+    raw = os.environ.get(FIXED_NOW_ENV, "").strip()
+    return _as_utc(raw) if raw else datetime.now(timezone.utc)
+```
+
+## 9. run_pdf_digest.py · 一键核对已提交 PDF（31–36 行）
+
+```python
+    ok_bytes = len(data) == EXPECTED_BYTES and digest == EXPECTED_SHA256
+    ok_stamp = EXPECTED_STAMP in text
+    print(f"expected_size_bytes={EXPECTED_BYTES} expected_sha256={EXPECTED_SHA256}")
+    print(f"generated_at_stamp={EXPECTED_STAMP} present={ok_stamp}")
+    print("RESULT=" + ("PASS" if ok_bytes and ok_stamp else "FAIL"))
+    return 0 if ok_bytes and ok_stamp else 1
 ```

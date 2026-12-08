@@ -13,6 +13,8 @@ TARGETS = {
     "5.": "app/services/pdf_builder.py",
     "6.": "scripts/run_code_acceptance.py",
     "7.": "app/schemas/guest.py",
+    "8.": "app/services/clock.py",
+    "9.": "docs/checks/run_pdf_digest.py",
 }
 
 

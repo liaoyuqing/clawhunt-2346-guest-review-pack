@@ -37,4 +37,6 @@ AC=AC3 CHECK=two_of_two_all_guests_confirmed EXPECTED=True ACTUAL=True 结果=PA
 AC=AC3 CHECK=flagged_equals_approved_rows EXPECTED=5 ACTUAL=5 结果=PASS
 AC=AC3 CHECK=unapproved_rows_flagged EXPECTED=0 ACTUAL=0 结果=PASS
 AC=AC4 CHECK=mail_sms_http_import_findings EXPECTED=0 ACTUAL=0 结果=PASS
+AC=AC4 CHECK=dynamic_import_findings EXPECTED=0 ACTUAL=0 结果=PASS
+AC=AC4 CHECK=scanner_import_forms EXPECTED=4 ACTUAL=4 结果=PASS
 AC=AC4 CHECK=sender_call_site_findings EXPECTED=0 ACTUAL=0 结果=PASS

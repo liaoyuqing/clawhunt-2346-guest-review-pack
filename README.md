@@ -59,7 +59,9 @@ python -m pytest -q
   构建与运行**都不联网下载字体**。
 - 页眉固定为「待嘉宾确认稿 ｜ <项目名>」并标注「生成时间 YYYY-MM-DD HH:MM UTC」和第二行「嘉宾：<姓名>」，页脚「第 N 页」。
 - 版面确定性：`SOURCE_DATE_EPOCH` 固定 `/Info CreationDate`，`PDF_FILE_ID` 固定 trailer `/ID`，
-  章节按 `kind` → `title` 排序，因此同一输入两次生成的字节完全一致（有用例断言 sha256 相同）。
+  页眉的生成时间由 `app/services/clock.py` 提供（默认真实 UTC，设 `PACK_FIXED_NOW` 或用
+  `clock.fixed_clock()` 才冻结），章节按 `kind` → `title` 排序，因此同一输入两次生成的字节完全一致
+  （有用例断言 sha256 相同）。
 - 重新生成字体子集（只有换字体时才需要；需要 fonttools）：
   `python tools/build_pdf_font.py <regular.ttf-or-ttc> <bold.ttf-or-ttc>`，再 `python tools/shape_pdf_fonts.py`。
   字体来源必须是有嵌入许可的字体，本仓库不附带字体许可证说明，部署方自行确认授权。

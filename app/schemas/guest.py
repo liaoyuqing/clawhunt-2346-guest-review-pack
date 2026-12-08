@@ -57,14 +57,20 @@ class ConfirmationRequest(BaseModel):
             return None
         if value != value.strip():
             raise ValueError("evidence_key must not start or end with whitespace")
+        if "\\" in value:
+            raise ValueError("evidence_key must use / as the only separator")
+        if "://" in value:
+            raise ValueError("evidence_key must be an object key, not a URL")
+        if any(ch in value for ch in "?#%"):
+            raise ValueError("evidence_key must not contain ? # or %")
         if value.startswith("/"):
             raise ValueError("evidence_key must be a relative object key, not an absolute path")
         if len(value) > 1 and value[1] == ":":
             raise ValueError("evidence_key must not look like a Windows drive path")
-        if "\\" in value:
-            raise ValueError("evidence_key must use / as the only separator")
         if any(part in ("", ".", "..") for part in value.split("/")):
-            raise ValueError("evidence_key must not contain empty, . or .. path segments")
+            raise ValueError(
+                "evidence_key must not contain empty, . or .. segments after normalization"
+            )
         if _OBJECT_KEY.match(value) is None:
             raise ValueError(
                 "evidence_key may contain only letters, digits and . _ - : /, and must start "

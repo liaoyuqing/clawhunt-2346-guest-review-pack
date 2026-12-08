@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime, timezone
 
 import pytest
 
@@ -23,6 +22,7 @@ from app.demo_data import (
     UNAPPROVED,
 )
 from app.models.ip import IpGuest, IpOutput
+from app.services import clock
 
 # text that only exists in rows which must NOT reach guest A's pack:
 #   GUEST_B_ONLY  - approved text of the other guest of the same project
@@ -38,16 +38,6 @@ NOT_IN_GUEST_A_PACK = (
     "私下转述的第三方评价",
     "某位不愿具名的会员老板",
 )
-
-
-class _FixedClock(datetime):
-    """Pin the generated-at minute: the PDF prints it, so two API builds are byte-identical
-    only when both see the same minute."""
-
-    @classmethod
-    def now(cls, tz=None):
-        pinned = datetime(2026, 12, 7, 17, 8, tzinfo=timezone.utc)
-        return pinned.astimezone(tz) if tz is not None else pinned
 
 
 def _pack(client, guest_id=GUEST_A["id"], project_id=PROJECT_ID):
@@ -174,16 +164,16 @@ def test_pack_unknown_guest_is_404(client, demo):
 
 
 @pytest.mark.parametrize("round_no", [1, 2])
-def test_pack_layout_is_stable_for_same_input(client, demo, monkeypatch, round_no):
+def test_pack_layout_is_stable_for_same_input(client, demo, round_no):
     """Two independent pack builds from the same approved rows give the same bytes and digest."""
-    monkeypatch.setattr("app.services.review_pack.datetime", _FixedClock)
-    first = _pack(client)
-    second = _pack(client)
-    assert second["sha256"] == first["sha256"], (first["sha256"], second["sha256"])
-    assert second["size_bytes"] == first["size_bytes"]
-    assert sorted(second["output_ids"]) == sorted(first["output_ids"])
-    a = client.get(first["download_url"].split("?", 1)[0], params=_params(first))
-    b = client.get(second["download_url"].split("?", 1)[0], params=_params(second))
-    assert a.status_code == b.status_code == 200
-    assert a.content == b.content
-    assert a.headers["content-type"] == "application/pdf"
+    with clock.fixed_clock("2026-12-07T17:08:00+00:00"):
+        first = _pack(client)
+        second = _pack(client)
+        assert second["sha256"] == first["sha256"], (first["sha256"], second["sha256"])
+        assert second["size_bytes"] == first["size_bytes"]
+        assert sorted(second["output_ids"]) == sorted(first["output_ids"])
+        a = client.get(first["download_url"].split("?", 1)[0], params=_params(first))
+        b = client.get(second["download_url"].split("?", 1)[0], params=_params(second))
+        assert a.status_code == b.status_code == 200
+        assert a.content == b.content
+        assert a.headers["content-type"] == "application/pdf"

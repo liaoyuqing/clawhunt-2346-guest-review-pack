@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.ip import GUEST_RESULTS, GuestConfirmation, GuestReviewPack, IpGuest, IpOutput, IpProject
+from app.services import clock
 from app.services.docs_render import render_outputs
 from app.services.pdf_builder import build_pack_pdf, page_count, pdf_text
 from app.storage.base import ObjectStorage
@@ -148,7 +149,7 @@ def generate_pack(
             "no approved outputs for this guest; a pack is built only from approved outputs"
         )
 
-    generated_at = now or datetime.now(timezone.utc)
+    generated_at = now or clock.utcnow()
     if generated_at.tzinfo is None:
         generated_at = generated_at.replace(tzinfo=timezone.utc)
 

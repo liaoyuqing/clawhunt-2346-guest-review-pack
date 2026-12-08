@@ -15,12 +15,20 @@ import pytest
 
 APP = Path(__file__).resolve().parent.parent / "app"
 
-from scripts.audit_outbound import audit, scan  # noqa: E402
+from scripts.audit_outbound import FORBIDDEN_IMPORTS, SENDER_CALLS, audit, scan  # noqa: E402
 
 
 def test_no_mail_sms_or_http_client_is_imported():
-    findings = [f for f in scan(APP) if "import " in f]
-    assert findings == [], findings
+    result = audit(APP)
+    assert result["imports"] == 0, result["findings"]
+    assert result["dynamic"] == 0, result["findings"]
+    # findings=0 only means something together with the scanner's own coverage counters
+    assert result["coverage"] == {
+        "static_import_forms": 2,
+        "dynamic_import_forms": 2,
+        "forbidden_imports": len(FORBIDDEN_IMPORTS),
+        "sender_call_names": len(SENDER_CALLS),
+    }
 
 
 def test_no_send_style_call_sites():
@@ -42,6 +50,28 @@ def test_audit_is_sensitive_so_a_positive_control_turns_it_red(tmp_path):
     assert "import requests" in joined
     assert "call sendmail()" in joined
     assert audit(tmp_path)["imports"] == 2 and audit(tmp_path)["calls"] == 1
+
+
+def test_audit_catches_dynamic_imports_too(tmp_path):
+    """Negative control for the dynamic path: hiding a client behind __import__ must fail."""
+    (tmp_path / "sneaky.py").write_text(
+        "def send(target):\n"
+        "    return __import__('smtplib')\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "loader.py").write_text(
+        "import importlib\n\n"
+        "def load():\n"
+        "    return importlib.import_module('aiohttp')\n",
+        encoding="utf-8",
+    )
+    findings = scan(tmp_path)
+    joined = "\n".join(findings)
+    assert "dynamic __import__()" in joined, joined
+    assert "dynamic importlib.import_module()" in joined, joined
+    result = audit(tmp_path)
+    assert result["dynamic"] == 2
+    assert result["imports"] == 0 and result["calls"] == 0
 
 
 def test_pack_generation_opens_no_socket(client, demo, monkeypatch):
