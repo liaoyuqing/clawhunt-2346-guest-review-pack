@@ -53,11 +53,33 @@ python -m pytest -q
 不会退回 SQLite（本单用到的 JSONB、部分唯一索引、timestamptz 都与 SQLite 语义不同）。
 测试会话开始时 DROP 本单六张表再跑 `alembic upgrade head`，结束时再 DROP，库里不留垃圾。
 
+用例按验收面分四组：`tests/test_guest_review_pack.py`（确认包，四类内容各有章节断言与条目断言，
+另有两类「某类没有 approved 行」与「approved 行条目为空」的用例）、`tests/test_confirmation_state.py`
+（确认登记状态机）、`tests/test_no_outbound_channel.py`（无对外通道）、`tests/test_storage_signed_link.py`
+（签名链接）。证据目录 `docs/checks/` 另有一套不依赖测试框架的复跑脚本：
+
+```bash
+python scripts/run_code_acceptance.py --out docs/checks   # 走真实 ASGI 的逐条 AC 判据
+python -m scripts.audit_outbound                          # 对外通道静态审计
+python docs/checks/verify_digest.py                       # 摘录与源码逐字一致
+python docs/checks/run_pdf_digest.py                      # 校验验收基准 PDF
+python docs/checks/run_pdf_digest.py --sample             # 校验交付样例 PDF
+python docs/checks/compare_pack_pdfs.py                   # 两份 PDF 相差 2 字节的确切来源
+```
+
 ## PDF 生成
 
 - 引擎 fpdf2 2.8.2（纯 Python，离线），字体用 `app/assets/fonts/` 里的 TrueType 子集（随仓库提交），
   构建与运行**都不联网下载字体**。
 - 页眉固定为「待嘉宾确认稿 ｜ <项目名>」并标注「生成时间 YYYY-MM-DD HH:MM UTC」和第二行「嘉宾：<姓名>」，页脚「第 N 页」。
+- **确认包内容分四类**，与工单一致：一、节目介绍；二、章节时间轴；三、入选金句；四、切片字幕文本。
+  章节标题是模板常量（`app/services/pdf_glyphs.py`），四类各由一条 `approved` 的 `ip_outputs` 渲染：
+  `program_intro` / `chapter_timeline` / `selected_quotations` / `clip_subtitles`（`app/services/docs_render.py`）。
+  - 某类没有 `approved` 行时**该章节整节不渲染**，其余三类照常渲染（用例
+    `test_class_without_approved_row_is_absent_and_the_others_stay`）。
+  - 某类有 `approved` 行但条目列表为空时，该章节照常渲染标题 + 「本次无该项目产出」标记，
+    便于确认人区分「这一类没有内容」和「这一类根本没产出」（用例
+    `test_approved_row_with_empty_payload_prints_the_no_item_marker`）。
 - 版面确定性：`SOURCE_DATE_EPOCH` 固定 `/Info CreationDate`，`PDF_FILE_ID` 固定 trailer `/ID`，
   页眉的生成时间由 `app/services/clock.py` 提供（默认真实 UTC，设 `PACK_FIXED_NOW` 或用
   `clock.fixed_clock()` 才冻结），章节按 `kind` → `title` 排序，因此同一输入两次生成的字节完全一致
@@ -67,6 +89,21 @@ python -m pytest -q
   字体来源必须是有嵌入许可的字体，本仓库不附带字体许可证说明，部署方自行确认授权。
 - 样例：`samples/guest-review-pack-sample.pdf`（1 页，40974 字节），重现命令
   `python -m app.cli build-pack --out samples/guest-review-pack-sample.pdf`。
+
+### 两份 PDF 的关系（哪一份是验收基准）
+
+仓库里有两份确认包 PDF，是**两份不同产物**，不是同一份文件的两种说法：
+
+| 角色 | 文件 | 生成方式 | 页眉时刻 | 字节 / sha256 | 一键校验命令 |
+| --- | --- | --- | --- | --- | --- |
+| **验收基准** | `docs/checks/guest-a-pack.pdf` | 验收驱动自己渲染，`PACK_FIXED_NOW` 钉死时钟 | 2026-12-07 17:08 UTC | 40972 / `323c02e2…80bd1a59` | `python docs/checks/run_pdf_digest.py` |
+| 交付样例 | `samples/guest-review-pack-sample.pdf` | `python -m app.cli build-pack`，取 `app/demo_data.py` 的 `SAMPLE_GENERATED_AT` | 2026-12-08 02:30 UTC | 40974 / `9b61f955…a02d38` | `python docs/checks/run_pdf_digest.py --sample` |
+
+工单 AC1「附样例 PDF」的判定**以验收基准为准**：它是验收流程当场产出的那一份，重跑验收会逐字节重现。
+两份相差 2 字节的确切来源由 `python docs/checks/compare_pack_pdfs.py` 实测给出（不连库、不改时钟）：
+20 个 PDF 对象里只有 4（页面内容流）不同；解压后 51 行里只有 1 行不同，即页眉的生成时刻；
+文本层其余 26 行逐行相同；字节账目是 1（对象字典 `/Length` 从 999 变 1000，多一位）+ 1（deflate 压缩流多一字节）；
+两份的 `/CreationDate` 与 trailer `/ID` 完全一致，所以差异既不来自数据也不来自逻辑。
 
 ## 对象存储对接点
 

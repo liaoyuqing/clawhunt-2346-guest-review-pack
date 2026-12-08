@@ -2,7 +2,14 @@
 
 The caller (review_pack service) hands in exactly the approved rows owned by ONE guest, so
 nothing else can reach the document. Section titles are template labels from pdf_glyphs; every
-value (times, captions, quotations, durations) comes from the row payload."""
+value (times, captions, quotations, durations) comes from the row payload.
+
+The ticket names four content classes for the pack: program intro, chapter timeline, selected
+quotations and clip subtitles. One approved row of a given kind renders that class' section; a
+class with no approved row is absent from the pack (the section is not printed at all, the
+remaining classes are unaffected); an approved row whose payload list is empty still prints its
+section heading plus the "no item" marker, so a reviewer can tell it apart from a missing class.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -41,30 +48,51 @@ def _line(label_key: str, value: str) -> str:
     return f"{g.label(label_key)}{g.label('colon')} {value}"
 
 
+def _empty(doc: RenderedDoc) -> None:
+    """Marker for an approved row whose payload list carries no item."""
+    doc.add("paragraph", g.label("empty"))
+
+
 def _program_intro(doc: RenderedDoc, out: IpOutput) -> None:
     doc.add("heading", section_title("section_intro", out.title))
-    doc.add("paragraph", out.body.get("summary", ""))
+    body = out.body or {}
+    lines = []
+    if body.get("summary"):
+        lines.append(body["summary"])
     pairs = (
         ("hosts", "hosts"),
         ("recording_date", "recording_date"),
         ("duration", "duration"),
     )
     for key, label_key in pairs:
-        value = out.body.get(key)
+        value = body.get(key)
         if value:
-            doc.add("paragraph", _line(label_key, value))
+            lines.append(_line(label_key, value))
+    if not lines:
+        _empty(doc)
+        return
+    for line in lines:
+        doc.add("paragraph", line)
 
 
 def _chapter_timeline(doc: RenderedDoc, out: IpOutput) -> None:
     doc.add("heading", section_title("section_timeline", out.title))
-    for row in out.body.get("chapters", []):
+    rows = (out.body or {}).get("chapters") or []
+    if not rows:
+        _empty(doc)
+        return
+    for row in rows:
         ts = row.get("ts", "--:--")
         doc.add("paragraph", f"{ts}  {row.get('title', '')}")
 
 
 def _selected_quotations(doc: RenderedDoc, out: IpOutput) -> None:
     doc.add("heading", section_title("section_quotes", out.title))
-    for row in out.body.get("quotes", []):
+    rows = (out.body or {}).get("quotes") or []
+    if not rows:
+        _empty(doc)
+        return
+    for row in rows:
         doc.add("paragraph", f"{g.mark()} {row.get('text', '')}")
         source = row.get("source") or ""
         if source:
@@ -73,10 +101,14 @@ def _selected_quotations(doc: RenderedDoc, out: IpOutput) -> None:
 
 def _clip_subtitles(doc: RenderedDoc, out: IpOutput) -> None:
     doc.add("heading", section_title("section_subtitles", out.title))
-    for row in out.body.get("slides", []):
+    rows = (out.body or {}).get("slides") or []
+    if not rows:
+        _empty(doc)
+        return
+    for row in rows:
         head = f"{g.label('clip')} {row.get('idx', '')}{g.label('colon')} {row.get('title', '')}"
         doc.add("heading", head)
-        for line in row.get("subtitles", []):
+        for line in row.get("subtitles") or []:
             doc.add("paragraph", f"[{line.get('t', '')}] {line.get('text', '')}")
 
 

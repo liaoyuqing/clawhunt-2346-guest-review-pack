@@ -15,6 +15,14 @@ AC=AC1 CHECK=pdf_text_contains::会员不是收租的对象 EXPECTED=True ACTUAL
 AC=AC1 CHECK=pdf_text_contains::第一次对接会来了四十个人 EXPECTED=True ACTUAL=True 结果=PASS
 AC=AC1 CHECK=pdf_text_contains::林晚舟 EXPECTED=True ACTUAL=True 结果=PASS
 AC=AC1 CHECK=header_mark_present_on_every_page EXPECTED=1 ACTUAL=1 结果=PASS
+AC=AC1 CHECK=pdf_text_contains_section::program_intro EXPECTED=True ACTUAL=True 结果=PASS
+AC=AC1 CHECK=pdf_text_contains_section::chapter_timeline EXPECTED=True ACTUAL=True 结果=PASS
+AC=AC1 CHECK=pdf_text_contains_section::selected_quotations EXPECTED=True ACTUAL=True 结果=PASS
+AC=AC1 CHECK=pdf_text_contains_section::clip_subtitles EXPECTED=True ACTUAL=True 结果=PASS
+AC=AC1 CHECK=pdf_text_contains_item::program_intro EXPECTED=True ACTUAL=True 结果=PASS
+AC=AC1 CHECK=pdf_text_contains_item::chapter_timeline EXPECTED=True ACTUAL=True 结果=PASS
+AC=AC1 CHECK=pdf_text_contains_item::selected_quotations EXPECTED=True ACTUAL=True 结果=PASS
+AC=AC1 CHECK=pdf_text_contains_item::clip_subtitles EXPECTED=True ACTUAL=True 结果=PASS
 AC=AC1 CHECK=pdf_text_excludes::沈知衡 EXPECTED=False ACTUAL=False 结果=PASS
 AC=AC1 CHECK=pdf_text_excludes::嘉宾二从供应链角度补充了会员空间的服务边界。 EXPECTED=False ACTUAL=False 结果=PASS
 AC=AC1 CHECK=pdf_text_excludes::供应链服务商看会员空间，先看它有没有稳定的月度订单池。 EXPECTED=False ACTUAL=False 结果=PASS
@@ -30,6 +38,10 @@ AC=AC2 CHECK=unnamed_row_stays_approved EXPECTED=approved ACTUAL=approved 结果
 AC=AC2 CHECK=rework_note_in_body EXPECTED=第二句出处请核对为 21:40 ACTUAL=第二句出处请核对为 21:40 结果=PASS
 AC=AC2 CHECK=reverted_row_absent_from_next_pack EXPECTED=False ACTUAL=False 结果=PASS
 AC=AC2 CHECK=reverted_text_absent_from_next_pack EXPECTED=False ACTUAL=False 结果=PASS
+AC=AC2 CHECK=reverted_class_section_absent EXPECTED=False ACTUAL=False 结果=PASS
+AC=AC2 CHECK=other_class_section_still_present::program_intro EXPECTED=True ACTUAL=True 结果=PASS
+AC=AC2 CHECK=other_class_section_still_present::chapter_timeline EXPECTED=True ACTUAL=True 结果=PASS
+AC=AC2 CHECK=other_class_section_still_present::clip_subtitles EXPECTED=True ACTUAL=True 结果=PASS
 AC=AC3 CHECK=one_of_two_all_guests_confirmed EXPECTED=False ACTUAL=False 结果=PASS
 AC=AC3 CHECK=one_of_two_confirmed_guests EXPECTED=1/2 ACTUAL=1/2 结果=PASS
 AC=AC3 CHECK=one_of_two_guest_confirmed_flags EXPECTED=0 ACTUAL=0 结果=PASS

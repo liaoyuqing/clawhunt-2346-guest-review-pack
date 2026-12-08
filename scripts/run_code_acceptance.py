@@ -54,6 +54,24 @@ def text_of(data: bytes) -> str:
     return "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages)
 
 
+# The ticket names four content classes for the pack. Every approved row of a kind renders the
+# section of that class, so each class gets its own section assertion and its own item
+# assertion: a class that stopped rendering turns exactly one of them red instead of silently
+# shrinking the document.
+SECTION_HEADINGS = {
+    "program_intro": "一、节目介绍",
+    "chapter_timeline": "二、章节时间轴",
+    "selected_quotations": "三、入选金句",
+    "clip_subtitles": "四、切片字幕文本",
+}
+SECTION_ITEMS = {
+    "program_intro": "主创： 主持人 陈默",
+    "chapter_timeline": "06:20 第一段：100 家会员的分层方法",
+    "selected_quotations": "· 会员不是收租的对象，是可以互相介绍生意的邻居。",
+    "clip_subtitles": "切片 2： 对接会复盘",
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="docs/checks")
@@ -97,6 +115,12 @@ def main(argv: list[str] | None = None) -> int:
         ):
             check("AC1", f"pdf_text_contains::{needle}", True, needle in text)
         check("AC1", "header_mark_present_on_every_page", len(reader.pages), text.count("待嘉宾确认稿"))
+        # one section assertion per content class named by the ticket
+        for kind, heading in SECTION_HEADINGS.items():
+            check("AC1", f"pdf_text_contains_section::{kind}", True, heading in text)
+        # and one item assertion per class, so the section really carries its payload
+        for kind, item in SECTION_ITEMS.items():
+            check("AC1", f"pdf_text_contains_item::{kind}", True, item in text)
         for needle in (GUEST_B["display_name"], GUEST_B_ONLY, UNAPPROVED, THIRD_PARTY):
             check("AC1", f"pdf_text_excludes::{needle}", False, needle in text)
 
@@ -131,8 +155,15 @@ def main(argv: list[str] | None = None) -> int:
             check("AC2", "rework_note_in_body", note, s.get(IpOutput, uuid.UUID(quote_id)).body.get("rework_note"))
         repack = c.post(f"{base}/guest-review-packs", json={"guest_id": str(GUEST_A["id"])}).json()
         check("AC2", "reverted_row_absent_from_next_pack", False, quote_id in repack["output_ids"])
+        repack_text = text_of(c.get(repack["download_url"]).content)
         check("AC2", "reverted_text_absent_from_next_pack", False,
-              "会员不是收租的对象" in text_of(c.get(repack["download_url"]).content))
+              "会员不是收租的对象" in repack_text)
+        # a class whose only row went back to draft disappears from the pack, while the other
+        # three classes are still rendered: the section set shrinks, the document does not break
+        check("AC2", "reverted_class_section_absent", False, SECTION_HEADINGS["selected_quotations"] in repack_text)
+        for kind in ("program_intro", "chapter_timeline", "clip_subtitles"):
+            check("AC2", f"other_class_section_still_present::{kind}", True,
+                  SECTION_HEADINGS[kind] in repack_text)
 
         # ---------- AC3: one confirmed guest is not enough
         api.reset()

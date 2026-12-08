@@ -1,4 +1,4 @@
-# acceptance fixture: rendered with PACK_FIXED_NOW=2026-12-07T17:08:00+00:00
+# acceptance baseline: rendered with PACK_FIXED_NOW=2026-12-07T17:08:00+00:00
 file=docs/checks/guest-a-pack.pdf size_bytes=40972
 sha256=323c02e2df2017f7ac53b9bb5bac7b25dc3ea401ce3e7f2d3917ce3e80bd1a59
 expected_size_bytes=40972 expected_sha256=323c02e2df2017f7ac53b9bb5bac7b25dc3ea401ce3e7f2d3917ce3e80bd1a59
@@ -11,3 +11,25 @@ sha256=9b61f95596631503676bcdd3f5025f2951ae6d016523e2906a822c2ff2a02d38
 expected_size_bytes=40974 expected_sha256=9b61f95596631503676bcdd3f5025f2951ae6d016523e2906a822c2ff2a02d38
 generated_at_stamp=2026-12-08 02:30 UTC present=True
 RESULT=PASS
+
+# where the 2 bytes between the two files come from (baseline vs sample)
+file=docs/checks/guest-a-pack.pdf role=acceptance_baseline
+size_bytes=40972 sha256=323c02e2df2017f7ac53b9bb5bac7b25dc3ea401ce3e7f2d3917ce3e80bd1a59
+file=samples/guest-review-pack-sample.pdf role=delivered_sample
+size_bytes=40974 sha256=9b61f95596631503676bcdd3f5025f2951ae6d016523e2906a822c2ff2a02d38
+size_delta_bytes=2
+objects_total=20 identical=19 differing=[4]
+object4_dict_bytes baseline=40 sample=41 delta=1 (/Length 999 vs 1000)
+object4_stream_bytes baseline=999 sample=1000 delta=1
+decompressed_stream_bytes baseline=3003 sample=3003 lines=51 differing_lines=[5]
+differing_line_index=5
+baseline_header_line=待嘉宾确认稿 ｜ 第 12 期：产业会员空间里的资源连接 生成时间 2026-12-07 17:08 UTC
+sample_header_line=待嘉宾确认稿 ｜ 第 12 期：产业会员空间里的资源连接 生成时间 2026-12-08 02:30 UTC
+text_layer_lines baseline=27 sample=27 body_identical=True
+baseline_creation_date=D:20250101000000Z baseline_trailer_id=23460000000000000000000000000001
+sample_creation_date=D:20250101000000Z sample_trailer_id=23460000000000000000000000000001
+delta_explanation=header_stamp_text_only (dict /Length digit=1, deflate stream=1)
+acceptance_baseline=docs/checks/guest-a-pack.pdf
+delivered_sample=samples/guest-review-pack-sample.pdf
+RESULT=PASS
+

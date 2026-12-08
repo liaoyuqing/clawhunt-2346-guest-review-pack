@@ -1,6 +1,6 @@
 # 关键实现摘录（impl-digest）
 
-本文件是交付正文「关键实现摘录」一节的仓库副本：正文为避开平台对双引号的 HTML 转义，把字符串引号写作单引号；把单引号换回双引号即与本文件逐字相同。行号以仓库 `main` 为准（第 3 轮，2026-12-08）。
+本文件是交付正文「关键实现摘录」一节的仓库副本：正文为避开平台对双引号的 HTML 转义，把字符串引号写作单引号；把单引号换回双引号即与本文件逐字相同。行号以仓库 `main` 为准（第 4 轮，2026-12-08）。
 
 ## 1. review_pack.py select_guest_outputs()（103–116 行）
 
@@ -159,4 +159,76 @@ def utcnow() -> datetime:
     print(f"generated_at_stamp={stamp} present={ok_stamp}")
     print("RESULT=" + ("PASS" if ok_bytes and ok_stamp else "FAIL"))
     return 0 if ok_bytes and ok_stamp else 1
+```
+
+## 10. docs_render.py · 四类内容的空列表处理（50–74 行）
+
+```python
+def _empty(doc: RenderedDoc) -> None:
+    """Marker for an approved row whose payload list carries no item."""
+    doc.add("paragraph", g.label("empty"))
+```
+
+```python
+def _program_intro(doc: RenderedDoc, out: IpOutput) -> None:
+    doc.add("heading", section_title("section_intro", out.title))
+    body = out.body or {}
+    lines = []
+    if body.get("summary"):
+        lines.append(body["summary"])
+    pairs = (
+        ("hosts", "hosts"),
+        ("recording_date", "recording_date"),
+        ("duration", "duration"),
+    )
+    for key, label_key in pairs:
+        value = body.get(key)
+        if value:
+            lines.append(_line(label_key, value))
+    if not lines:
+        _empty(doc)
+        return
+    for line in lines:
+        doc.add("paragraph", line)
+```
+
+## 11. run_code_acceptance.py · 四类内容的章节与条目断言（61–73、118–124 行）
+
+```python
+SECTION_HEADINGS = {
+    "program_intro": "一、节目介绍",
+    "chapter_timeline": "二、章节时间轴",
+    "selected_quotations": "三、入选金句",
+    "clip_subtitles": "四、切片字幕文本",
+}
+SECTION_ITEMS = {
+    "program_intro": "主创： 主持人 陈默",
+    "chapter_timeline": "06:20 第一段：100 家会员的分层方法",
+    "selected_quotations": "· 会员不是收租的对象，是可以互相介绍生意的邻居。",
+    "clip_subtitles": "切片 2： 对接会复盘",
+}
+```
+
+```python
+        for kind, heading in SECTION_HEADINGS.items():
+            check("AC1", f"pdf_text_contains_section::{kind}", True, heading in text)
+        # and one item assertion per class, so the section really carries its payload
+        for kind, item in SECTION_ITEMS.items():
+            check("AC1", f"pdf_text_contains_item::{kind}", True, item in text)
+```
+
+## 12. compare_pack_pdfs.py · 两份 PDF 相差 2 字节的实测（131–140 行）
+
+```python
+    base_head, base_stream = split_object(base_objects[4])
+    sample_head, sample_stream = split_object(sample_objects[4])
+    head_delta = len(sample_head) - len(base_head)
+    stream_delta = len(sample_stream) - len(base_stream)
+    base_length = re.search(rb"/Length (\d+)", base_head)
+    sample_length = re.search(rb"/Length (\d+)", sample_head)
+# …（见 docs/checks/compare_pack_pdfs.py:136-140）
+    if head_delta + stream_delta != delta:
+        problems.append(
+            f"object delta {head_delta}+{stream_delta} does not add up to the file delta {delta}"
+        )
 ```

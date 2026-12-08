@@ -1,6 +1,10 @@
 """AC1: the review pack PDF carries exactly the approved outputs of ONE guest.
 
 Assertions are made on the PDF text layer (pypdf), never on "a file exists".
+
+The ticket names four content classes for the pack - program intro, chapter timeline, selected
+quotations and clip subtitles. Every class has its own section assertion and its own item
+assertion, and the behaviour of a class whose only row is not approved is locked down too.
 """
 from __future__ import annotations
 
@@ -23,6 +27,20 @@ from app.demo_data import (
 )
 from app.models.ip import IpGuest, IpOutput
 from app.services import clock
+
+# the four content classes named by the ticket: section heading and one payload item each
+SECTION_HEADINGS = {
+    "program_intro": "一、节目介绍",
+    "chapter_timeline": "二、章节时间轴",
+    "selected_quotations": "三、入选金句",
+    "clip_subtitles": "四、切片字幕文本",
+}
+SECTION_ITEMS = {
+    "program_intro": "主创： 主持人 陈默",
+    "chapter_timeline": "06:20 第一段：100 家会员的分层方法",
+    "selected_quotations": "· 会员不是收租的对象，是可以互相介绍生意的邻居。",
+    "clip_subtitles": "切片 2： 对接会复盘",
+}
 
 # text that only exists in rows which must NOT reach guest A's pack:
 #   GUEST_B_ONLY  - approved text of the other guest of the same project
@@ -93,6 +111,22 @@ def test_pack_contains_every_approved_output(client, demo):
     assert re.search(r"生成时间\s*\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC", text), text[:200]
 
 
+@pytest.mark.parametrize("kind", sorted(SECTION_HEADINGS))
+def test_pack_renders_the_section_of_every_content_class(client, demo, kind):
+    """One assertion per content class: the section heading is in the pack's text layer."""
+    body = _pack(client)
+    text = _text(client, body["download_url"])
+    assert SECTION_HEADINGS[kind] in text, (kind, SECTION_HEADINGS[kind])
+
+
+@pytest.mark.parametrize("kind", sorted(SECTION_ITEMS))
+def test_pack_renders_the_items_of_every_content_class(client, demo, kind):
+    """One assertion per content class: the section carries at least one payload item."""
+    body = _pack(client)
+    text = _text(client, body["download_url"])
+    assert SECTION_ITEMS[kind] in text, (kind, SECTION_ITEMS[kind])
+
+
 def test_pack_excludes_other_guest_and_unapproved_outputs(client, demo):
     body = _pack(client)
     text = _text(client, body["download_url"])
@@ -161,6 +195,58 @@ def test_pack_unknown_guest_is_404(client, demo):
         json={"guest_id": str(uuid.uuid4())},
     )
     assert response.status_code == 404, response.text
+
+
+def test_class_without_approved_row_is_absent_and_the_others_stay(client, demo):
+    """A class whose only row is not approved is not rendered; the other classes are untouched.
+
+    This is the documented behaviour for a partially approved project: the pack carries the
+    classes the guest has approved, and nothing is printed for a class that has no approved row.
+    """
+    session = client.app_state.session_factory()
+    try:
+        rows = session.query(IpOutput).filter(
+            IpOutput.org_id == ORG_ID,
+            IpOutput.project_id == PROJECT_ID,
+            IpOutput.guest_code == "G1",
+            IpOutput.kind == "chapter_timeline",
+        ).all()
+        assert len(rows) == 1
+        rows[0].review_status = "draft"
+        session.commit()
+    finally:
+        session.close()
+
+    body = _pack(client)
+    text = _text(client, body["download_url"])
+    assert SECTION_HEADINGS["chapter_timeline"] not in text
+    for kind in ("program_intro", "selected_quotations", "clip_subtitles"):
+        assert SECTION_HEADINGS[kind] in text, kind
+        assert SECTION_ITEMS[kind] in text, kind
+
+
+def test_approved_row_with_empty_payload_prints_the_no_item_marker(client, demo):
+    """An approved row with an empty list prints its heading plus the no-item marker."""
+    session = client.app_state.session_factory()
+    try:
+        rows = session.query(IpOutput).filter(
+            IpOutput.org_id == ORG_ID,
+            IpOutput.project_id == PROJECT_ID,
+            IpOutput.guest_code == "G1",
+            IpOutput.kind == "chapter_timeline",
+        ).all()
+        assert len(rows) == 1
+        rows[0].body = {"chapters": []}
+        session.commit()
+    finally:
+        session.close()
+
+    body = _pack(client)
+    text = _text(client, body["download_url"])
+    assert SECTION_HEADINGS["chapter_timeline"] in text
+    assert "本次无该项目产出" in text
+    # the marker replaces the items, it does not add to them
+    assert SECTION_ITEMS["chapter_timeline"] not in text
 
 
 @pytest.mark.parametrize("round_no", [1, 2])

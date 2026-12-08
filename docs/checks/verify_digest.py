@@ -15,6 +15,9 @@ TARGETS = {
     "7.": "app/schemas/guest.py",
     "8.": "app/services/clock.py",
     "9.": "docs/checks/run_pdf_digest.py",
+    "10.": "app/services/docs_render.py",
+    "11.": "scripts/run_code_acceptance.py",
+    "12.": "docs/checks/compare_pack_pdfs.py",
 }
 
 
